@@ -20,8 +20,9 @@ function parseCorsOrigins(v?: string): string[] {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Railway proxy
-  app.set('trust proxy', 1);
+ const expressApp = app.getHttpAdapter().getInstance();
+expressApp.set('trust proxy', 1);
+
 
   // all routes -> /api/*
   app.setGlobalPrefix('api');
