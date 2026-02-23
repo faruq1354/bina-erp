@@ -11,48 +11,33 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import type { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 
-function parseCorsOrigins(v?: string): (string | RegExp)[] {
-  // CORS_ORIGINS="https://a.com,https://b.com"
-  // CORS_ORIGINS="*"
-  if (!v || v.trim() === '') return [];
+function parseCorsOrigins(v?: string): string[] {
+  if (!v || !v.trim()) return [];
   if (v.trim() === '*') return ['*'];
-  return v
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean);
+  return v.split(',').map(x => x.trim()).filter(Boolean);
 }
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Railway / reverse proxy
-  // باعث می‌شود ip واقعی بهتر تشخیص داده شود و secure cookies درست کار کنند
+  // Railway proxy
   app.set('trust proxy', 1);
 
-  // ✅ All API routes under /api
+  // all routes -> /api/*
   app.setGlobalPrefix('api');
 
   const config = app.get(ConfigService);
 
-  // ----------------------------
-  // ✅ CORS (Production-grade)
-  // ----------------------------
+  // ✅ CORS (locked by env)
   const origins = parseCorsOrigins(config.get<string>('CORS_ORIGINS'));
-
-  // اگر لیست خالی بود، حداقل لوکال را اجازه بده (برای dev)
-  const defaultDevOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000'];
+  const devDefaults = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 
   app.enableCors({
     origin: (origin, cb) => {
-      // requests بدون Origin (مثل curl/postman) را اجازه بده
-      if (!origin) return cb(null, true);
-
-      const list = origins.length ? origins : defaultDevOrigins;
-
+      if (!origin) return cb(null, true); // curl/postman
+      const list = origins.length ? origins : devDefaults;
       if (list.includes('*')) return cb(null, true);
-
-      const ok = list.includes(origin);
-      return cb(ok ? null : new Error('Not allowed by CORS'), ok);
+      return cb(list.includes(origin) ? null : new Error('Not allowed by CORS'), list.includes(origin));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
@@ -61,46 +46,34 @@ async function bootstrap() {
     maxAge: 86400,
   });
 
-  // ----------------------------
-  // ✅ Security Headers
-  // ----------------------------
+  // ✅ Security headers
   app.use(
     helmet({
-      // برای API معمولاً این تنظیم مناسب است (CSP را بعداً اگر نیاز داشتی اضافه می‌کنیم)
       contentSecurityPolicy: false,
       crossOriginEmbedderPolicy: false,
     }),
   );
 
-  // ----------------------------
-  // ✅ Request ID + Basic access log
-  // ----------------------------
+  // ✅ RequestId + minimal access log
   app.use((req: Request, res: Response, next: NextFunction) => {
     const incoming = (req.headers['x-request-id'] as string | undefined)?.trim();
-    const requestId = incoming && incoming.length < 128 ? incoming : randomUUID();
+    const rid = incoming && incoming.length < 128 ? incoming : randomUUID();
 
-    // در هدر خروجی
-    res.setHeader('X-Request-Id', requestId);
-
-    // داخل req برای جاهای دیگر
-    (req as any).requestId = requestId;
+    (req as any).requestId = rid;
+    res.setHeader('X-Request-Id', rid);
 
     const start = Date.now();
     res.on('finish', () => {
       const ms = Date.now() - start;
-      // لاگ سبک و استاندارد (بعداً می‌تونیم JSON logger قوی‌تر کنیم)
-      // eslint-disable-next-line no-console
       console.log(
-        `[${new Date().toISOString()}] ${res.statusCode} ${req.method} ${req.originalUrl} ${ms}ms rid=${requestId}`,
+        `[${new Date().toISOString()}] ${res.statusCode} ${req.method} ${req.originalUrl} ${ms}ms rid=${rid}`,
       );
     });
 
     next();
   });
 
-  // ----------------------------
-  // ✅ Input validation + sanitization
-  // ----------------------------
+  // ✅ Validation (strict)
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -110,14 +83,10 @@ async function bootstrap() {
     }),
   );
 
-  // ----------------------------
-  // ✅ Audit interceptor (مثل قبل)
-  // ----------------------------
+  // ✅ Audit
   app.useGlobalInterceptors(new AuditInterceptor());
 
-  // ----------------------------
-  // ✅ Swagger at /api/docs
-  // ----------------------------
+  // ✅ Swagger
   const swaggerConfig = new DocumentBuilder()
     .setTitle('BINA API')
     .setDescription('BINA ERP API Documentation')
@@ -129,9 +98,7 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   const port = Number(config.get('PORT') ?? 3001);
-
   await app.listen(port);
-  // eslint-disable-next-line no-console
   console.log(`API listening on :${port}`);
 }
 
