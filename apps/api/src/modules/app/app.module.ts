@@ -4,12 +4,32 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { HealthModule } from '../health/health.module';
 import { AuditModule } from '../audit/audit.module';
 
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
+
 @Module({
   imports: [
+    // Global config
     ConfigModule.forRoot({ isGlobal: true }),
+
+    // Rate limiting (Enterprise-grade)
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,   // 60 seconds
+        limit: 120,    // 120 requests per minute per IP
+      },
+    ]),
+
     PrismaModule,
     AuditModule,
     HealthModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}
