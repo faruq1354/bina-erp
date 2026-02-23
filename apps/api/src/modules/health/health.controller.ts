@@ -7,7 +7,6 @@ export class HealthController {
 
   @Get()
   async ok() {
-    // DB ping
     await this.prisma.$queryRaw`SELECT 1`;
 
     return {
