@@ -11,7 +11,9 @@ export class HealthController {
     try {
       await Promise.race([
         this.prisma.$queryRaw`SELECT 1`,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), timeoutMs)),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('DB timeout')), timeoutMs),
+        ),
       ]);
       return { ok: true, latencyMs: Date.now() - start };
     } catch (e: any) {
@@ -19,6 +21,7 @@ export class HealthController {
     }
   }
 
+  // Liveness: app is running (no DB check)
   @Get('live')
   live() {
     return {
@@ -29,6 +32,7 @@ export class HealthController {
     };
   }
 
+  // Readiness: app + DB ready (Railway healthcheck should use this)
   @Get('ready')
   async ready(@Res() res: Response) {
     const db = await this.pingDb(1500);
@@ -42,9 +46,12 @@ export class HealthController {
       ts: new Date().toISOString(),
     };
 
-    return res.status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).json(body);
+    return res
+      .status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
+      .json(body);
   }
 
+  // Aggregate: GET /health  -> same as /health/ready
   @Get()
   async health(@Res() res: Response) {
     return this.ready(res);
