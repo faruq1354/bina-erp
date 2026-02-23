@@ -98,8 +98,8 @@ expressApp.set('trust proxy', 1);
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
 
-  const port = Number(config.get('PORT') ?? 3001);
-  await app.listen(port);
+ const port = Number(process.env.PORT) || 3000;
+await app.listen(port);
   console.log(`API listening on :${port}`);
 }
 
