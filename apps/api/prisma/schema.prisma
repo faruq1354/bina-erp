@@ -317,7 +317,7 @@ model Customer {
 
 model Invoice {
   id            String      @id @default(uuid())
-  invoiceNo     BigInt      @default(dbgenerated("nextval('seq_invoice_no')"))
+  paymentNo BigInt @unique @default(autoincrement())
   customerId    String
   state         InvoiceState @default(DRAFT)
 
