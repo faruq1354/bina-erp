@@ -194,22 +194,24 @@ model PurchaseContract {
 }
 
 model ContractLine {
-  id                 String   @id @default(uuid())
-  contractId         String
-  productName        String
-  tons               Decimal  @db.Decimal(12, 3)
+  id                  String   @id @default(uuid())
+  contractId          String
+  productName         String
+  tons                Decimal  @db.Decimal(12, 3)
   purchasePricePerTon Decimal @db.Decimal(18, 4)
-  notes              String?
+  notes               String?
 
-  contract           PurchaseContract @relation(fields: [contractId], references: [id])
+  contract            PurchaseContract @relation(fields: [contractId], references: [id])
 
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  deletedAt          DateTime?
+  // ✅ back relation for TruckReceiving.contractLine
+  truckReceivings     TruckReceiving[]
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  deletedAt           DateTime?
 
   @@index([contractId])
 }
-
 model TruckReceiving {
   id              String     @id @default(uuid())
 
