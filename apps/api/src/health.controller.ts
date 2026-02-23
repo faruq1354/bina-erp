@@ -2,20 +2,9 @@ import { Controller, Get } from '@nestjs/common';
 
 @Controller()
 export class HealthController {
-  @Get()
-  root() {
-    return {
-      status: 'ok',
-      service: 'QALB API',
-      message: 'API is running 🚀',
-    };
-  }
-
+  // This one will become /api/health because of globalPrefix('api')
   @Get('health')
   health() {
-    return {
-      status: 'healthy',
-      timestamp: new Date(),
-    };
+    return { ok: true, ts: new Date().toISOString(), route: '/api/health' };
   }
 }
