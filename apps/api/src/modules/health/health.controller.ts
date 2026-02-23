@@ -4,6 +4,11 @@ import { Controller, Get } from '@nestjs/common';
 export class HealthController {
   @Get()
   ok() {
-    return { ok: true, ts: new Date().toISOString() };
+    return {
+      ok: true,
+      service: 'QALB API',
+      route: '/api/health',
+      ts: new Date().toISOString(),
+    };
   }
 }
