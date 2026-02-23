@@ -33,7 +33,7 @@ function withSoftDeleteFilter(params: any) {
 export class PrismaService extends PrismaClient implements OnModuleInit {
   async onModuleInit() {
     // Soft delete default filter
-    this.$use(async (params, next) => {
+    this.$use(async (params: any, next: any) => {
       params = withSoftDeleteFilter(params);
       return next(params);
     });
