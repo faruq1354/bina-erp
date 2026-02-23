@@ -375,7 +375,7 @@ model InvoiceLine {
 
 model Payment {
   id             String   @id @default(uuid())
-  paymentNo      BigInt   @default(dbgenerated("nextval('seq_payment_no')"))
+ paymentNo BigInt @unique @default(autoincrement())
 
   customerId     String
   paidAt         DateTime
