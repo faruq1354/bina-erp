@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { envValidationSchema } from '../../config/env.validation';
 import { PrismaModule } from '../prisma/prisma.module';
 import { HealthModule } from '../health/health.module';
 import { AuditModule } from '../audit/audit.module';
@@ -11,8 +12,10 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 @Module({
   imports: [
     // Global config
-    ConfigModule.forRoot({ isGlobal: true }),
-
+   ConfigModule.forRoot({
+  isGlobal: true,
+  validationSchema: envValidationSchema,
+}),
     // Rate limiting (Enterprise-grade)
     ThrottlerModule.forRoot([
       {
