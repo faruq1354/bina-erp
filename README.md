@@ -1,6 +1,7 @@
 # BINA CEMENT TRADING ERP (Monorepo)
 Stack: NestJS + PostgreSQL + Prisma + Next.js (RTL) — Deploy target: Railway
 
+
 ## ساختار
 - `apps/api` : NestJS API + Prisma
 - `apps/web` : Next.js (RTL) Admin/UI
