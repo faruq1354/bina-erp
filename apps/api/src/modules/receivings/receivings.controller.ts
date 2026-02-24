@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CementGrade, PackagingType, TruckState } from '@prisma/client';
 
@@ -6,42 +6,85 @@ import { CementGrade, PackagingType, TruckState } from '@prisma/client';
 export class ReceivingsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // GET /api/receivings?take=50
+  @Get()
+  async list(@Query('take') take?: string) {
+    const t = Math.min(Number(take ?? 50), 200);
+    return this.prisma.truckReceiving.findMany({
+      orderBy: { receivedAt: 'desc' },
+      take: t,
+    });
+  }
+
+  // POST /api/receivings
   @Post()
   async create(@Body() body: any) {
-    // حداقل‌های لازم برای ساخت Receiving
-    const {
-      receivedAt,
-      tons,
-      deductionTons,
-      cementGrade,
-      packaging,
-      warehouseId,
-      borderPoint,
-      truckNo,
-      driverName,
-      notes,
-    } = body ?? {};
+    const receivedAtRaw = body?.receivedAt;
+    const tonsRaw = body?.tons;
+    const deductionTonsRaw = body?.deductionTons;
 
-    const r = await this.prisma.truckReceiving.create({
-      data: {
-        receivedAt: receivedAt ? new Date(receivedAt) : new Date(),
-        state: TruckState.RECEIVED,
+    const cementGradeRaw = body?.cementGrade;
+    const packagingRaw = body?.packaging;
 
-        tons: tons,
-        deductionTons: deductionTons ?? 0,
-        netTons: 0, // service بعداً دقیق می‌کند (یا همینجا هم می‌توانیم محاسبه کنیم)
+    const warehouseId = body?.warehouseId ?? null;
+    const borderPoint = body?.borderPoint ?? null;
+    const truckNo = body?.truckNo ?? null;
+    const driverName = body?.driverName ?? null;
+    const notes = body?.notes ?? null;
 
-        cementGrade: cementGrade as CementGrade,
-        packaging: packaging as PackagingType,
+    // --- normalize numbers ---
+    const tons = Number(tonsRaw ?? 0);
+    const deductionTons = Number(deductionTonsRaw ?? 0);
 
-        warehouseId: warehouseId ?? null,
-        borderPoint: borderPoint ?? null,
-        truckNo: truckNo ?? null,
-        driverName: driverName ?? null,
-        notes: notes ?? null,
-      },
-    });
+    if (!Number.isFinite(tons) || tons <= 0) {
+      return { success: false, error: 'tons must be a positive number' };
+    }
+    if (!Number.isFinite(deductionTons) || deductionTons < 0) {
+      return { success: false, error: 'deductionTons must be >= 0' };
+    }
 
-    return r;
+    const netTons = Math.max(tons - deductionTons, 0);
+
+    // --- normalize date ---
+    const receivedAt =
+      receivedAtRaw ? new Date(receivedAtRaw) : new Date();
+    if (isNaN(receivedAt.getTime())) {
+      return { success: false, error: 'receivedAt is invalid date' };
+    }
+
+    // --- validate enums (simple) ---
+    // اگر نخواستی سخت‌گیر باشی، این بخش را می‌توانی حذف کنی.
+    const cementGrade = cementGradeRaw as CementGrade;
+    const packaging = packagingRaw as PackagingType;
+
+    try {
+      const r = await this.prisma.truckReceiving.create({
+        data: {
+          receivedAt,
+          state: TruckState.RECEIVED,
+
+          tons,
+          deductionTons,
+          netTons,
+
+          cementGrade,
+          packaging,
+
+          warehouseId,
+          borderPoint,
+          truckNo,
+          driverName,
+          notes,
+        },
+      });
+
+      return { success: true, data: r };
+    } catch (e: any) {
+      // خطای Prisma/DB را خلاصه برگردان
+      return {
+        success: false,
+        error: e?.message ?? 'create failed',
+      };
+    }
   }
 }
