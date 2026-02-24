@@ -27,6 +27,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
     PrismaModule,
     AuditModule,
     HealthModule,
+    InventoryModule,
   ],
   providers: [
     {
