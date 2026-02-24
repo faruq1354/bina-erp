@@ -29,17 +29,46 @@ enum MovementType {
   IN
   OUT
   ADJUST
-  TRANSFER
-}
 
+  TRANSFER_OUT
+  TRANSFER_IN
+
+  DAMAGE
+}
 enum CurrencyCode {
   USD
   IQD
+  SAR
   AED
   CNY
   IRR
+  JOD
+}
+enum CementGrade {
+  GRADE_32_5
+  GRADE_42_5
+  GRADE_52_5
 }
 
+enum PackagingType {
+  BAG_50KG
+  BAG_25KG
+  BULK
+}
+
+enum TransportMode {
+  LAND
+  SEA
+  AIR
+}
+
+enum SourceType {
+  BORDER
+  PORT
+  AIRPORT
+  SUPPLIER
+  OTHER
+}
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -228,7 +257,15 @@ model TruckReceiving {
   invoiceLines     InvoiceLine[]
 
   tons             Decimal    @db.Decimal(12, 3)
+  // ✅ NEW: cement classification (required)
+  cementGrade     CementGrade
+  packaging       PackagingType
 
+  // ✅ NEW: deductions for damaged bags etc (tons)
+  deductionTons   Decimal @db.Decimal(12, 3) @default(0)
+
+  // ✅ NEW: net tons (we will compute in service)
+  netTons         Decimal @db.Decimal(12, 3)
   freightPerTruck  Decimal?   @db.Decimal(18, 4)
   customsTotal     Decimal?   @db.Decimal(18, 4)
   clearingFeeTotal Decimal?   @db.Decimal(18, 4)
@@ -252,17 +289,66 @@ model Warehouse {
   code        String   @unique
   name        String
   location    String?
+  city        String?      // ✅ NEW (برای آینده چند شهر)
   isActive    Boolean  @default(true)
 
   inventory   Inventory[]
   movements   InventoryMovement[]
   receivings  TruckReceiving[]
 
+  // ✅ NEW: back-relations for movement.toWarehouse
+  movesTo     InventoryMovement[] @relation("MoveToWarehouse")
+
+  // ✅ NEW: batches
+  batches     InventoryBatch[]
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   deletedAt   DateTime?
 }
 
+model InventoryBatch {
+  id            String        @id @default(uuid())
+
+  warehouseId   String
+  warehouse     Warehouse     @relation(fields: [warehouseId], references: [id])
+
+  arrivalDate   DateTime
+  sourceType    SourceType    @default(BORDER)
+  sourceName    String        // مثال: "ARAR" (فعلاً)
+  transportMode TransportMode @default(LAND)
+
+  cementGrade   CementGrade
+  packaging     PackagingType
+
+  initialTons   Decimal       @db.Decimal(12, 3)
+  remainingTons Decimal       @db.Decimal(12, 3)
+
+  // هزینه‌ها برای قیمت تمام‌شده Batch
+  currency          CurrencyCode @default(IQD)
+  purchasePerTon    Decimal?      @db.Decimal(18, 4)
+
+  customsPerTon     Decimal?      @db.Decimal(18, 4) // مثال: 43000 IQD/ton
+  agentFeePerTon    Decimal?      @db.Decimal(18, 4) // مثال: 1000 IQD/ton
+  enableAgentFee    Boolean       @default(false)
+
+  // Snapshot نرخ (گذشته خراب نشود)
+  fxToCurrency      CurrencyCode?
+  fxRateSnapshot    Decimal?      @db.Decimal(18, 8)
+
+  totalCostPerTon   Decimal?      @db.Decimal(18, 4)
+
+  notes         String?
+
+  movements     InventoryMovement[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  @@index([warehouseId, arrivalDate])
+  @@index([cementGrade, packaging])
+}
 model Inventory {
   id           String   @id @default(uuid())
   warehouseId  String
@@ -280,23 +366,42 @@ model Inventory {
 
 model InventoryMovement {
   id            String        @id @default(uuid())
-  warehouseId   String
-  productName   String
+
+  movementDate  DateTime      @default(now())
   type          MovementType
+
+  warehouseId   String
+  warehouse     Warehouse     @relation(fields: [warehouseId], references: [id])
+
+  // ✅ Batch support
+  batchId       String?
+  batch         InventoryBatch? @relation(fields: [batchId], references: [id])
+
+  cementGrade   CementGrade
+  packaging     PackagingType
+
   tons          Decimal       @db.Decimal(12, 3)
-  referenceType String?
+
+  // رفرنس‌ها برای ردیابی
+  referenceType String?       // "TRUCK_RECEIVING" | "INVOICE" | "DISPATCH" | "TRANSFER" | "ADJUSTMENT"
   referenceId   String?
   memo          String?
 
-  warehouse     Warehouse @relation(fields: [warehouseId], references: [id])
+  // ✅ Transfer destination
+  toWarehouseId String?
+  toWarehouse   Warehouse?    @relation("MoveToWarehouse", fields: [toWarehouseId], references: [id])
+
+  // ✅ Damage reason
+  damageReason  String?
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   deletedAt     DateTime?
 
-  @@index([warehouseId, productName])
+  @@index([warehouseId, movementDate])
+  @@index([batchId])
   @@index([referenceType, referenceId])
-  @@index([createdAt])
+  @@index([cementGrade, packaging])
 }
 
 model Customer {
