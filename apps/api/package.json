@@ -40,10 +40,12 @@
     "typescript": "^5.4.0"
   },
   
-  "scripts": {
-    "prisma:generate": "prisma generate",
-    "prisma:migrate:deploy": "prisma migrate deploy",
-    "start:prod": "node dist/main.js"
+ "scripts": {
+  "build": "nest build",
+  "start:prod": "node dist/main.js",
+  "prisma:generate": "prisma generate",
+  "prisma:migrate:deploy": "prisma migrate deploy"
+
   }
 }
 
