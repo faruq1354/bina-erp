@@ -20,9 +20,11 @@ function parseCorsOrigins(v?: string): string[] {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
- const expressApp = app.getHttpAdapter().getInstance();
-expressApp.set('trust proxy', 1);
+  // ✅ Graceful shutdown hooks (Nest lifecycle)
+  app.enableShutdownHooks();
 
+  const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.set('trust proxy', 1);
 
   // all routes -> /api/*
   app.setGlobalPrefix('api');
@@ -38,7 +40,8 @@ expressApp.set('trust proxy', 1);
       if (!origin) return cb(null, true); // curl/postman
       const list = origins.length ? origins : devDefaults;
       if (list.includes('*')) return cb(null, true);
-      return cb(list.includes(origin) ? null : new Error('Not allowed by CORS'), list.includes(origin));
+      const ok = list.includes(origin);
+      return cb(ok ? null : new Error('Not allowed by CORS'), ok);
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
@@ -98,9 +101,33 @@ expressApp.set('trust proxy', 1);
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
 
- const port = Number(process.env.PORT) || 3000;
-await app.listen(port);
+  const port = Number(process.env.PORT) || 3000;
+
+  // ✅ Start server
+  const server = await app.listen(port);
+
+  // ✅ Production-friendly HTTP timeouts
+  // keepAliveTimeout must be < headersTimeout
+  server.keepAliveTimeout = 65_000; // 65s
+  server.headersTimeout = 70_000; // 70s
+
   console.log(`API listening on :${port}`);
+
+  // ✅ Extra safety: handle signals explicitly
+  const shutdown = async (signal: string) => {
+    try {
+      console.log(`\n[shutdown] ${signal} received -> closing app...`);
+      await app.close(); // triggers Nest lifecycle hooks
+      console.log('[shutdown] app closed gracefully');
+      process.exit(0);
+    } catch (e) {
+      console.error('[shutdown] error while closing app', e);
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
 bootstrap();
