@@ -38,5 +38,12 @@
     "prisma": "^5.0.0",
     "ts-node": "^10.9.0",
     "typescript": "^5.4.0"
+  },
+  
+  "scripts": {
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "start:prod": "node dist/main.js"
   }
+}
 }
