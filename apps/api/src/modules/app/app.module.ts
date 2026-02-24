@@ -8,7 +8,7 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
-
+import { ReceivingsModule } from '../receivings/receivings.module';
 @Module({
   imports: [
     // Global config
@@ -28,6 +28,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
     AuditModule,
     HealthModule,
     InventoryModule,
+    ReceivingsModule,
   ],
   providers: [
     {
