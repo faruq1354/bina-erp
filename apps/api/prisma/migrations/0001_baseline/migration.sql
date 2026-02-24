@@ -1,0 +1,3 @@
+-- Baseline migration
+-- The database schema already exists.
+-- This migration marks the current state as baseline for Prisma.
