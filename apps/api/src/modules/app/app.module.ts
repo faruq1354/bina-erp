@@ -4,7 +4,7 @@ import { envValidationSchema } from '../../config/env.validation';
 import { PrismaModule } from '../prisma/prisma.module';
 import { HealthModule } from '../health/health.module';
 import { AuditModule } from '../audit/audit.module';
-
+import { InventoryModule } from '../inventory/inventory.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
