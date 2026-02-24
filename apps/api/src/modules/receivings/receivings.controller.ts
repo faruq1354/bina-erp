@@ -77,7 +77,7 @@ export class ReceivingsController {
           notes,
         },
       });
-
+console.log("CREATED RECEIVING:", r);
       return { success: true, data: r };
     } catch (e: any) {
       // خطای Prisma/DB را خلاصه برگردان
