@@ -259,7 +259,7 @@ model TruckReceiving {
   tons             Decimal    @db.Decimal(12, 3)
   // ✅ NEW: cement classification (required)
   cementGrade     CementGrade?
-  packaging       PackagingType
+packaging       PackagingType?
 
   // ✅ NEW: deductions for damaged bags etc (tons)
   deductionTons   Decimal @db.Decimal(12, 3) @default(0)
@@ -522,49 +522,4 @@ model PaymentAllocation {
 
   @@unique([paymentId, invoiceId])
   @@index([invoiceId])
-}
-model ProductCategory {
-  id        String   @id @default(uuid())
-  code      String   @unique
-  name      String
-
-  products  Product[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  deletedAt DateTime?
-}
-
-model UnitOfMeasure {
-  id        String   @id @default(uuid())
-  code      String   @unique
-  name      String
-  decimals  Int      @default(3)
-
-  products  Product[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  deletedAt DateTime?
-}
-
-model Product {
-  id          String   @id @default(uuid())
-  sku         String   @unique
-  name        String
-
-  categoryId  String?
-  category    ProductCategory? @relation(fields: [categoryId], references: [id])
-
-  uomId       String
-  uom         UnitOfMeasure @relation(fields: [uomId], references: [id])
-
-  isActive    Boolean  @default(true)
-
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  deletedAt   DateTime?
-
-  @@index([categoryId])
-  @@index([uomId])
 }
