@@ -258,7 +258,7 @@ model TruckReceiving {
 
   tons             Decimal    @db.Decimal(12, 3)
   // ✅ NEW: cement classification (required)
-  cementGrade     CementGrade
+  cementGrade     CementGrade?
   packaging       PackagingType
 
   // ✅ NEW: deductions for damaged bags etc (tons)
