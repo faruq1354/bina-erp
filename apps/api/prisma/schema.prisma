@@ -537,7 +537,7 @@ model ProductCategory {
 
 model UnitOfMeasure {
   id        String   @id @default(uuid())
-  code      String   @unique   // مثال: TON, KG, BAG50, M3
+  code      String   @unique
   name      String
   decimals  Int      @default(3)
 
