@@ -402,6 +402,7 @@ model InventoryMovement {
   @@index([batchId])
   @@index([referenceType, referenceId])
   @@index([cementGrade, packaging])
+  @@unique([referenceType, referenceId, type])
 }
 
 model Customer {

@@ -1,10 +1,14 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CementGrade, PackagingType, TruckState } from '@prisma/client';
+import { ReceivingsService } from './receivings.service';
 
 @Controller('receivings')
 export class ReceivingsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly receivingsService: ReceivingsService,
+  ) {}
 
   // GET /api/receivings?take=50
   @Get()
@@ -46,45 +50,34 @@ export class ReceivingsController {
     const netTons = Math.max(tons - deductionTons, 0);
 
     // --- normalize date ---
-    const receivedAt =
-      receivedAtRaw ? new Date(receivedAtRaw) : new Date();
+    const receivedAt = receivedAtRaw ? new Date(receivedAtRaw) : new Date();
     if (isNaN(receivedAt.getTime())) {
       return { success: false, error: 'receivedAt is invalid date' };
     }
 
-    // --- validate enums (simple) ---
-    // اگر نخواستی سخت‌گیر باشی، این بخش را می‌توانی حذف کنی.
+    // --- enums ---
     const cementGrade = cementGradeRaw as CementGrade;
     const packaging = packagingRaw as PackagingType;
 
     try {
-      const r = await this.prisma.truckReceiving.create({
-        data: {
-          receivedAt,
-          state: TruckState.RECEIVED,
-
-          tons,
-          deductionTons,
-          netTons,
-
-          cementGrade,
-          packaging,
-
-          warehouseId,
-          borderPoint,
-          truckNo,
-          driverName,
-          notes,
-        },
+      const r = await this.receivingsService.create({
+        receivedAt,
+        state: TruckState.RECEIVED,
+        tons,
+        deductionTons,
+        netTons,
+        cementGrade,
+        packaging,
+        warehouseId,
+        borderPoint,
+        truckNo,
+        driverName,
+        notes,
       });
-console.log("CREATED RECEIVING:", r);
+
       return { success: true, data: r };
     } catch (e: any) {
-      // خطای Prisma/DB را خلاصه برگردان
-      return {
-        success: false,
-        error: e?.message ?? 'create failed',
-      };
+      return { success: false, error: e?.message ?? 'create failed' };
     }
   }
 }
