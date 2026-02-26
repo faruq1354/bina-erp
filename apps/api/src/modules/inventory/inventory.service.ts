@@ -54,10 +54,8 @@ export class InventoryService {
           sourceType: SourceType.BORDER,
           sourceName: r.borderPoint ?? 'UNKNOWN',
           transportMode: TransportMode.LAND,
-
-          cementGrade: r.cementGrade,
-          packaging: r.packaging,
-
+cementGrade: r.cementGrade!,
+packaging: r.packaging!,
           initialTons: computedNet,
           remainingTons: computedNet,
 
@@ -77,9 +75,8 @@ export class InventoryService {
           warehouseId: r.warehouseId,
           batchId: batch.id,
 
-          cementGrade: r.cementGrade,
-          packaging: r.packaging,
-
+        cementGrade: r.cementGrade!,
+packaging: r.packaging!,
           tons: computedNet,
 
           referenceType: 'TRUCK_RECEIVING',
