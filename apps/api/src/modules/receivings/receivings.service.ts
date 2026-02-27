@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MovementType, Prisma } from '@prisma/client';
 
@@ -18,14 +18,14 @@ export class ReceivingsService {
       const receivedAt = new Date(data.receivedAt);
       if (Number.isNaN(receivedAt.getTime())) throw new BadRequestException('receivedAt is invalid date');
 
-      // hour bucket
+      // hour bucket (same hour lock)
       const receivedHour = new Date(receivedAt);
       receivedHour.setMinutes(0, 0, 0);
-      // warehouseId
+
       const warehouseId = data?.warehouseId != null ? String(data.warehouseId).trim() : '';
       if (!warehouseId) throw new BadRequestException('warehouseId is required');
 
-      // tons / deduction (Decimal-safe)
+      // Decimal-safe tons
       const tonsDec = new Prisma.Decimal(data?.tons ?? 0);
       if (tonsDec.lte(0)) throw new BadRequestException('tons must be a positive number');
 
@@ -33,9 +33,9 @@ export class ReceivingsService {
       if (deductionDec.lt(0)) throw new BadRequestException('deductionTons must be a non-negative number');
       if (deductionDec.gt(tonsDec)) throw new BadRequestException('deductionTons must be <= tons');
 
-      const netDec = tonsDec.minus(deductionDec); // safe
+      const netDec = tonsDec.minus(deductionDec);
 
-      // پاکسازی payload
+      // پاکسازی payload (اجازه نمی‌دهیم فیلدهای سیستمی تزریق شوند)
       const {
         warehouseId: _w,
         receivedHour: _rh,
@@ -44,36 +44,48 @@ export class ReceivingsService {
         receivedAt: _ra,
         tons: _t,
         deductionTons: _d,
+        id: _id,
+        createdAt: _ca,
+        updatedAt: _ua,
+        deletedAt: _da,
         ...rest
       } = data ?? {};
 
-      // 1) Create Receiving
-      let receiving: any;
-      try {
-        receiving = await tx.truckReceiving.create({
-          data: {
-            ...rest,
-            truckNo,
-            receivedAt,
-            receivedHour,
+      // ✅ 1) UPSERT (قله‌ای + بدون ریسک هم‌زمانی)
+      // نیازمند @@unique([warehouseId, truckNo, receivedHour]) در schema.prisma
+      const receiving = await tx.truckReceiving.upsert({
+      where: {
+  warehouseId_truckNo_receivedHour: {
+    warehouseId,
+    truckNo,
+    receivedHour,
+  },
+},
+        create: {
+          ...rest,
+          truckNo,
+          receivedAt,
+          receivedHour,
+          tons: tonsDec,
+          deductionTons: deductionDec,
+          netTons: netDec,
+          warehouse: { connect: { id: warehouseId } },
+        },
+        update: {
+          ...rest,
+          // اگر دوباره ثبت شد، همین رکورد آپدیت می‌شود (ولی هویت رکورد حفظ می‌شود)
+          receivedAt,
+          // receivedHour عملاً همان است
+          tons: tonsDec,
+          deductionTons: deductionDec,
+          netTons: netDec,
+          warehouseId, // سریع و واضح
+        },
+      });
 
-            tons: tonsDec,
-            deductionTons: deductionDec,
-            netTons: netDec,
-
-            warehouse: { connect: { id: warehouseId } },
-          },
-        });
-      } catch (e: any) {
-        if (e?.code === 'P2002') {
-          // اینجا دقیقاً یعنی unique index خورد
-          throw new ConflictException('Duplicate receiving: same truckNo within the same hour');
-        }
-        throw e;
-      }
-
-      // 2) Create Movement (idempotent - safe)
-      const exists = await tx.inventoryMovement.findFirst({
+      // ✅ 2) Movement را همیشه sync کن (نه فقط create)
+      // اگر قبلاً ساخته شده باشد، آپدیت می‌کنیم تا netTons جدید اعمال شود
+      const movement = await tx.inventoryMovement.findFirst({
         where: {
           referenceType: REF_TYPE_TRUCK_RECEIVING,
           referenceId: receiving.id,
@@ -82,7 +94,19 @@ export class ReceivingsService {
         select: { id: true },
       });
 
-      if (!exists) {
+      if (movement) {
+        await tx.inventoryMovement.update({
+          where: { id: movement.id },
+          data: {
+            warehouseId,
+            tons: receiving.netTons,
+            movementDate: receiving.receivedAt,
+            cementGrade: receiving.cementGrade,
+            packaging: receiving.packaging,
+            memo: `Receiving ${receiving.id}`,
+          },
+        });
+      } else {
         await tx.inventoryMovement.create({
           data: {
             warehouseId,

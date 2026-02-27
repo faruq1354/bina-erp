@@ -71,7 +71,11 @@ enum SourceType {
   SUPPLIER
   OTHER
 }
-
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
 model User {
   id           String  @id @default(uuid())
   email        String  @unique
@@ -173,13 +177,14 @@ model AuditLog {
   @@index([actorId])
   @@index([createdAt])
 }
-
 model ExchangeRate {
   id          String       @id @default(uuid())
   from        CurrencyCode
   to          CurrencyCode
   rate        Decimal      @db.Decimal(18, 8)
   effectiveAt DateTime
+
+  effectiveHour DateTime?   // 👈 فقط این خط را اضافه کن
 
   source String?
   note   String?
@@ -189,8 +194,8 @@ model ExchangeRate {
   deletedAt DateTime?
 
   @@index([from, to, effectiveAt])
+ @@unique([from, to, effectiveHour], map: "uq_exchange_rate_pair_hour")
 }
-
 model CostPolicy {
   id            String   @id @default(uuid())
   effectiveFrom DateTime
@@ -293,7 +298,7 @@ model TruckReceiving {
   @@index([receivedAt])
   @@index([receivedHour])
   @@index([warehouseId])
-  @@index([warehouseId, truckNo, receivedHour])
+  @@unique([warehouseId, truckNo, receivedHour])
 }
 
 model Warehouse {
@@ -330,8 +335,8 @@ model InventoryBatch {
   sourceName    String // مثال: "ARAR" (فعلاً)
   transportMode TransportMode @default(LAND)
 
-  cementGrade CementGrade
-  packaging   PackagingType
+  cementGrade CementGrade?
+packaging   PackagingType? 
 
   initialTons   Decimal @db.Decimal(12, 3)
   remainingTons Decimal @db.Decimal(12, 3)
@@ -389,9 +394,8 @@ model InventoryMovement {
   // ✅ Batch support
   batchId String?
   batch   InventoryBatch? @relation(fields: [batchId], references: [id])
-
-  cementGrade CementGrade
-  packaging   PackagingType
+cementGrade CementGrade?
+packaging   PackagingType? 
 
   tons Decimal @db.Decimal(12, 3)
 

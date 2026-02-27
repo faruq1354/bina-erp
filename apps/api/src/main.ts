@@ -17,6 +17,13 @@ function parseCorsOrigins(v?: string): string[] {
   return v.split(',').map(x => x.trim()).filter(Boolean);
 }
 
+function safeHeaderString(v: unknown, max = 256): string | null {
+  if (v == null) return null;
+  const s = String(v).trim();
+  if (!s) return null;
+  return s.length > max ? s.slice(0, max) : s;
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -44,7 +51,14 @@ async function bootstrap() {
       return cb(ok ? null : new Error('Not allowed by CORS'), ok);
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    // ✅ قله‌ای: هدرهای actor هم مجاز شوند
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Request-Id',
+      'X-User-Id',
+      'X-User-Email',
+    ],
     exposedHeaders: ['X-Request-Id'],
     credentials: true,
     maxAge: 86400,
@@ -58,19 +72,25 @@ async function bootstrap() {
     }),
   );
 
-  // ✅ RequestId + minimal access log
+  // ✅ RequestId + Actor + minimal access log
   app.use((req: Request, res: Response, next: NextFunction) => {
-    const incoming = (req.headers['x-request-id'] as string | undefined)?.trim();
-    const rid = incoming && incoming.length < 128 ? incoming : randomUUID();
-
+    // requestId
+    const incomingRid = safeHeaderString(req.headers['x-request-id'], 128);
+    const rid = incomingRid ?? randomUUID();
     (req as any).requestId = rid;
     res.setHeader('X-Request-Id', rid);
+
+    // ✅ actor (قله‌ای: هم ID هم Email)
+    const actorId = safeHeaderString(req.headers['x-user-id'], 128) ?? 'anonymous';
+    const actorEmail = safeHeaderString(req.headers['x-user-email'], 256);
+    (req as any).actorId = actorId;
+    (req as any).actorEmail = actorEmail;
 
     const start = Date.now();
     res.on('finish', () => {
       const ms = Date.now() - start;
       console.log(
-        `[${new Date().toISOString()}] ${res.statusCode} ${req.method} ${req.originalUrl} ${ms}ms rid=${rid}`,
+        `[${new Date().toISOString()}] ${res.statusCode} ${req.method} ${req.originalUrl} ${ms}ms rid=${rid} actor=${actorId}`,
       );
     });
 
