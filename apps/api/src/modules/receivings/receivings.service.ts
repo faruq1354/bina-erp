@@ -1,6 +1,8 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { MovementType } from '@prisma/client';
+import { MovementType, Prisma } from '@prisma/client';
+
+const REF_TYPE_TRUCK_RECEIVING = 'TRUCK_RECEIVING' as const;
 
 @Injectable()
 export class ReceivingsService {
@@ -8,33 +10,93 @@ export class ReceivingsService {
 
   async create(data: any) {
     return this.prisma.$transaction(async (tx) => {
+      // 0) normalize + validate
+      const truckNo = data?.truckNo != null ? String(data.truckNo).trim().toUpperCase() : '';
+      if (!truckNo) throw new BadRequestException('truckNo is required');
 
-      // 1️⃣ ساخت Receiving
-      const receiving = await tx.truckReceiving.create({
-        data,
+      if (!data?.receivedAt) throw new BadRequestException('receivedAt is required');
+      const receivedAt = new Date(data.receivedAt);
+      if (Number.isNaN(receivedAt.getTime())) throw new BadRequestException('receivedAt is invalid date');
+
+      // hour bucket
+      const receivedHour = new Date(receivedAt);
+      receivedHour.setMinutes(0, 0, 0);
+      // warehouseId
+      const warehouseId = data?.warehouseId != null ? String(data.warehouseId).trim() : '';
+      if (!warehouseId) throw new BadRequestException('warehouseId is required');
+
+      // tons / deduction (Decimal-safe)
+      const tonsDec = new Prisma.Decimal(data?.tons ?? 0);
+      if (tonsDec.lte(0)) throw new BadRequestException('tons must be a positive number');
+
+      const deductionDec = new Prisma.Decimal(data?.deductionTons ?? 0);
+      if (deductionDec.lt(0)) throw new BadRequestException('deductionTons must be a non-negative number');
+      if (deductionDec.gt(tonsDec)) throw new BadRequestException('deductionTons must be <= tons');
+
+      const netDec = tonsDec.minus(deductionDec); // safe
+
+      // پاکسازی payload
+      const {
+        warehouseId: _w,
+        receivedHour: _rh,
+        netTons: _nt,
+        truckNo: _tn,
+        receivedAt: _ra,
+        tons: _t,
+        deductionTons: _d,
+        ...rest
+      } = data ?? {};
+
+      // 1) Create Receiving
+      let receiving: any;
+      try {
+        receiving = await tx.truckReceiving.create({
+          data: {
+            ...rest,
+            truckNo,
+            receivedAt,
+            receivedHour,
+
+            tons: tonsDec,
+            deductionTons: deductionDec,
+            netTons: netDec,
+
+            warehouse: { connect: { id: warehouseId } },
+          },
+        });
+      } catch (e: any) {
+        if (e?.code === 'P2002') {
+          // اینجا دقیقاً یعنی unique index خورد
+          throw new ConflictException('Duplicate receiving: same truckNo within the same hour');
+        }
+        throw e;
+      }
+
+      // 2) Create Movement (idempotent - safe)
+      const exists = await tx.inventoryMovement.findFirst({
+        where: {
+          referenceType: REF_TYPE_TRUCK_RECEIVING,
+          referenceId: receiving.id,
+          type: MovementType.IN,
+        },
+        select: { id: true },
       });
 
-      // 2️⃣ چک اجباری بودن warehouse
-      if (!receiving.warehouseId) {
-        throw new BadRequestException('warehouseId is required for movement');
+      if (!exists) {
+        await tx.inventoryMovement.create({
+          data: {
+            warehouseId,
+            type: MovementType.IN,
+            tons: receiving.netTons,
+            referenceType: REF_TYPE_TRUCK_RECEIVING,
+            referenceId: receiving.id,
+            memo: `Receiving ${receiving.id}`,
+            movementDate: receiving.receivedAt,
+            cementGrade: receiving.cementGrade,
+            packaging: receiving.packaging,
+          },
+        });
       }
-      console.log('Movement code reached');
-
-const mv = await tx.inventoryMovement.create({
-  data: {
-    warehouseId: receiving.warehouseId,
-    type: MovementType.IN,
-   tons: receiving.netTons,
-    referenceType: 'TRUCK_RECEIVING',
-    referenceId: receiving.id,
-    memo: `Receiving ${receiving.id}`,
-    movementDate: receiving.receivedAt,
-    cementGrade: receiving.cementGrade,
-    packaging: receiving.packaging,
-  },
-});
-
-console.log('✅ Movement created:', mv.id);
 
       return receiving;
     });
