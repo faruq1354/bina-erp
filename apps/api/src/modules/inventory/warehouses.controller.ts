@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { WarehousesService } from './warehouses.service';
-import { CreateWarehouseDto } from '../exchange/dto/create-warehouse.dto';
-
+import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 @Controller('inventory/warehouses')
 export class WarehousesController {
   constructor(private readonly service: WarehousesService) {}

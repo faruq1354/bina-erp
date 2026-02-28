@@ -5,22 +5,23 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { HealthModule } from '../health/health.module';
 import { AuditModule } from '../audit/audit.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { ExchangeModule } from '../exchange/exchange.module'; // ✅ ADD
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ReceivingsModule } from '../receivings/receivings.module';
+
 @Module({
   imports: [
-    // Global config
-   ConfigModule.forRoot({
-  isGlobal: true,
-  validationSchema: envValidationSchema,
-}),
-    // Rate limiting (Enterprise-grade)
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validationSchema: envValidationSchema,
+    }),
+
     ThrottlerModule.forRoot([
       {
-        ttl: 60_000,   // 60 seconds
-        limit: 120,    // 120 requests per minute per IP
+        ttl: 60_000,
+        limit: 120,
       },
     ]),
 
@@ -28,6 +29,7 @@ import { ReceivingsModule } from '../receivings/receivings.module';
     AuditModule,
     HealthModule,
     InventoryModule,
+    ExchangeModule, // ✅ ADD
     ReceivingsModule,
   ],
   providers: [

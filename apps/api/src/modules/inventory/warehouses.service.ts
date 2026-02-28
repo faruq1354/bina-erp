@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateWarehouseDto } from '../exchange/dto/create-warehouse.dto';
-
+import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 @Injectable()
 export class WarehousesService {
   constructor(private readonly prisma: PrismaService) {}
