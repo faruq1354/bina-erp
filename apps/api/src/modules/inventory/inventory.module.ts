@@ -1,26 +1,18 @@
+// INVENTORY_MODULE_MARK_123
+
 import { Module } from '@nestjs/common';
+import { PrismaModule } from '../prisma/prisma.module';
+
 import { InventoryService } from './inventory.service';
 import { InventoryController } from './inventory.controller';
-import { PrismaModule } from '../prisma/prisma.module';
 
 import { WarehousesController } from './warehouses.controller';
 import { WarehousesService } from './warehouses.service';
 
-import { ExchangeRatesController } from './exchange-rates.controller';
-import { ExchangeRatesService } from './exchange-rates.service';
-
 @Module({
   imports: [PrismaModule],
-  controllers: [
-    InventoryController,
-    WarehousesController,
-    ExchangeRatesController,
-  ],
-  providers: [
-    InventoryService,
-    WarehousesService,
-    ExchangeRatesService,
-  ],
+  controllers: [InventoryController, WarehousesController],
+  providers: [InventoryService, WarehousesService],
   exports: [InventoryService],
 })
 export class InventoryModule {}
